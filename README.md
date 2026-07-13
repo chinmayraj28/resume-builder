@@ -1,10 +1,10 @@
 # resume-builder
 
-> Live markdown resume previewer with hot-reload, zoom controls, and one-click PDF export.
+> AI-powered markdown resume editor — describe a change, watch GPT-4.1 edit your content, CSS, and layout live.
 
 ![Preview](https://raw.githubusercontent.com/chinmayraj28/resume-builder/main/preview.png)
 
-Built for a single purpose: keep a markdown resume in sync with a pixel-perfect preview so an AI agent (or you) can make precise edits and immediately see the result.
+A local-first resume builder where you write in Markdown and an AI agent handles the rest. Ask it to redesign your layout, rewrite bullets, tweak spacing, or switch fonts — it reads your files, makes targeted edits, and you see the result instantly in the live preview.
 
 ---
 
