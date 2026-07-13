@@ -43,12 +43,16 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
   const [aiOpen, setAiOpen] = useState(true);
   const [zoom, setZoom] = useState<Zoom>(1);
   const [exporting, setExporting] = useState(false);
+  const [fitPage, setFitPage] = useState(false);
+  const [previewNonce, setPreviewNonce] = useState(0);
+
+  const previewSrc = `/preview/${resumeId}?fit=${fitPage ? 1 : 0}&t=${previewNonce}`;
 
   const exportPdf = useCallback(async () => {
     if (exporting) return;
     setExporting(true);
     try {
-      const res = await fetch(`/api/resumes/${resumeId}/pdf`);
+      const res = await fetch(`/api/resumes/${resumeId}/pdf?fit=${fitPage ? 1 : 0}`);
       if (!res.ok) throw new Error(await res.text());
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -64,7 +68,7 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
     } finally {
       setExporting(false);
     }
-  }, [exporting, resumeId, resumeName]);
+  }, [exporting, resumeId, resumeName, fitPage]);
 
   // Entrance animation — transform-only so panels can never be left invisible
   useEffect(() => {
@@ -98,7 +102,7 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
       if (flashRef.current) {
         gsap.fromTo(flashRef.current, { opacity: 0.2 }, { opacity: 0, duration: 0.5, ease: 'power2.out' });
       }
-      if (frameRef.current) frameRef.current.src = `/preview/${resumeId}?t=${Date.now()}`;
+      setPreviewNonce(Date.now());
 
       // Sync clean tabs from server
       const tabs: Tab[] = ['content', 'css', 'settings'];
@@ -218,6 +222,21 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
             Fit
           </button>
         </div>
+
+        <button
+          onClick={() => setFitPage(f => !f)}
+          title="Scale the resume to fit exactly one page (preview + export)"
+          className="text-xs px-3 py-1.5 rounded-md transition-colors"
+          style={{
+            fontFamily: 'var(--font-mono)',
+            background: fitPage ? 'var(--accent-glow)' : 'var(--surface-2)',
+            border: `1px solid ${fitPage ? 'rgba(79,118,246,0.25)' : 'var(--border-2)'}`,
+            color: fitPage ? 'var(--accent-2)' : 'var(--muted)',
+            cursor: 'pointer',
+          }}
+        >
+          Fit 1 page {fitPage ? 'ON' : 'OFF'}
+        </button>
 
         <div style={{ width: 1, height: 18, background: 'var(--border-2)' }} />
 
@@ -378,7 +397,7 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
           <div style={{ transformOrigin: 'top center', transform: `scale(${zoom})`, flexShrink: 0, width: '8.5in', boxShadow: '0 8px 48px rgba(0,0,0,0.55)' }}>
             <iframe
               ref={frameRef}
-              src={`/preview/${resumeId}`}
+              src={previewSrc}
               title="Resume preview"
               scrolling="no"
               onLoad={e => {

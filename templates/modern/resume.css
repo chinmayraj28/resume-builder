@@ -1,0 +1,101 @@
+/* Modern — clean sans-serif with a blue accent. Edit freely. */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+    --accent: #2563eb;
+    --ink: #1a1a1a;
+    --muted: #444;
+}
+
+body {
+    font-family: "Inter", -apple-system, system-ui, sans-serif;
+    font-size: 10pt;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.spacer { margin: 0 auto; }
+
+/* Name */
+h1 {
+    text-align: center;
+    font-size: 24pt;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+    margin: 0 0 2pt;
+}
+
+/* Section headers */
+h2 {
+    color: var(--accent);
+    font-size: 11pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 2pt;
+    margin: 12pt 0 6pt;
+}
+
+/* Company / project row */
+h3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10.5pt;
+    font-weight: 600;
+    margin: 6pt 0 0;
+}
+
+/* Role / subtitle row */
+h4 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 9.5pt;
+    font-weight: 500;
+    font-style: normal;
+    color: var(--muted);
+    margin: 0 0 3pt;
+}
+
+h3 .normal, h4 .normal { font-weight: 400; color: var(--muted); }
+
+.tech-stack { font-style: normal; font-weight: 400; color: var(--muted); }
+
+p { margin: 0; }
+
+a { color: var(--accent); text-decoration: none; text-underline-offset: 3px; }
+a:hover { text-decoration: underline; }
+
+ul {
+    margin: 2pt 0 0;
+    padding-left: 18px;
+}
+ul > li { margin-bottom: 2pt; color: var(--ink); }
+ul > li::marker { color: var(--accent); }
+
+/* Header contact line */
+.headerInfo > ul {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 0;
+    margin: 0;
+    padding: 0;
+    font-size: 9.5pt;
+    color: var(--muted);
+}
+.headerInfo > ul > li {
+    display: inline;
+    list-style: none;
+    white-space: pre;
+}
+.headerInfo > ul > li:not(:last-child)::after {
+    content: "•";
+    margin: 0 8px;
+    color: var(--accent);
+}
+.headerInfo > ul > li::marker { content: ""; }

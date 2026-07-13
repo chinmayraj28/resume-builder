@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { templateDir, DEFAULT_TEMPLATE } from './templates';
 
 export const RESUMES_DIR = path.join(process.cwd(), 'resumes');
 const DB_PATH = path.join(process.cwd(), 'resumes.json');
@@ -52,13 +53,13 @@ export function getResume(id: string): ResumeRecord | undefined {
   return readDB().find(r => r.id === id);
 }
 
-export function createResume(name: string): ResumeRecord {
+export function createResume(name: string, template: string = DEFAULT_TEMPLATE): ResumeRecord {
   initDB();
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'resume';
   const id = `${slug}-${Date.now()}`;
 
   const dir = path.join(RESUMES_DIR, id);
-  const srcDir = path.join(RESUMES_DIR, 'default');
+  const srcDir = templateDir(template);
   fs.mkdirSync(dir, { recursive: true });
 
   for (const file of ['resume.md', 'resume.css', 'settings.css']) {

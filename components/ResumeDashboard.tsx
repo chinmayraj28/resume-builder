@@ -21,10 +21,19 @@ function timeAgo(ms: number): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+interface Template {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export default function ResumeDashboard() {
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState('classic');
+  const [creatingBusy, setCreatingBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -38,6 +47,10 @@ export default function ResumeDashboard() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    fetch('/api/templates').then(r => r.json()).then((t: Template[]) => { if (Array.isArray(t)) setTemplates(t); }).catch(() => {});
+  }, []);
 
   // Entrance animation
   useEffect(() => {
@@ -54,15 +67,21 @@ export default function ResumeDashboard() {
   }, [resumes.length]);
 
   const createResume = async () => {
-    if (!newName.trim()) return;
-    await fetch('/api/resumes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newName.trim() }),
-    });
-    setNewName('');
-    setCreating(false);
-    load();
+    if (!newName.trim() || creatingBusy) return;
+    setCreatingBusy(true);
+    try {
+      await fetch('/api/resumes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName.trim(), template: selectedTemplate }),
+      });
+      setNewName('');
+      setSelectedTemplate('classic');
+      setCreating(false);
+      load();
+    } finally {
+      setCreatingBusy(false);
+    }
   };
 
   const deleteResume = async (id: string) => {
@@ -120,11 +139,13 @@ export default function ResumeDashboard() {
             onClick={() => setCreating(false)}
           >
             <div
-              className="rounded-2xl p-8 w-full max-w-sm"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border-2)' }}
+              className="rounded-2xl p-7 w-full max-w-2xl"
+              style={{ background: 'var(--surface)', border: '1px solid var(--border-2)', maxHeight: '88vh', overflowY: 'auto' }}
               onClick={e => e.stopPropagation()}
             >
-              <h2 className="text-base font-semibold mb-6" style={{ color: 'var(--text)' }}>New Resume</h2>
+              <h2 className="text-base font-semibold mb-1" style={{ color: 'var(--text)' }}>New Resume</h2>
+              <p className="text-xs mb-5" style={{ color: 'var(--muted)' }}>Name it, then pick a template to start from.</p>
+
               <input
                 autoFocus
                 type="text"
@@ -132,31 +153,66 @@ export default function ResumeDashboard() {
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') createResume(); if (e.key === 'Escape') setCreating(false); }}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border-2)',
-                  color: 'var(--text)',
-                  fontFamily: 'var(--font-mono)',
-                }}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none mb-5"
+                style={{ background: 'var(--surface-2)', border: '1px solid var(--border-2)', color: 'var(--text)', fontFamily: 'var(--font-mono)' }}
               />
-              <div className="flex gap-3 mt-5">
+
+              <p className="text-xs mb-2 uppercase tracking-wider" style={{ color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>Template</p>
+              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+                {templates.map(t => {
+                  const active = selectedTemplate === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setSelectedTemplate(t.id)}
+                      className="text-left rounded-xl overflow-hidden transition-all"
+                      style={{
+                        background: 'var(--surface-2)',
+                        border: `1.5px solid ${active ? 'var(--accent)' : 'var(--border-2)'}`,
+                        boxShadow: active ? '0 0 0 3px var(--accent-glow)' : 'none',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ aspectRatio: '8.5/11', background: '#fff', overflow: 'hidden', position: 'relative' }}>
+                        <iframe
+                          src={`/preview/template/${t.id}`}
+                          title={t.name}
+                          scrolling="no"
+                          tabIndex={-1}
+                          style={{ border: 'none', width: '8.5in', height: '11in', transform: 'scale(0.176)', transformOrigin: 'top left', pointerEvents: 'none' }}
+                        />
+                        {active && (
+                          <div className="absolute top-1.5 right-1.5 flex items-center justify-center" style={{ width: 18, height: 18, borderRadius: '50%', background: 'var(--accent)' }}>
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                          </div>
+                        )}
+                      </div>
+                      <div className="px-2.5 py-2">
+                        <div className="text-xs font-semibold" style={{ color: active ? 'var(--accent-2)' : 'var(--text)' }}>{t.name}</div>
+                        <div className="text-xs mt-0.5" style={{ color: 'var(--muted)', lineHeight: 1.35 }}>{t.description}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-3 mt-6">
                 <button
                   onClick={createResume}
-                  disabled={!newName.trim()}
+                  disabled={!newName.trim() || creatingBusy}
                   className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all"
                   style={{
-                    background: newName.trim() ? 'var(--accent)' : 'var(--surface-3)',
-                    color: newName.trim() ? 'white' : 'var(--muted)',
+                    background: newName.trim() && !creatingBusy ? 'var(--accent)' : 'var(--surface-3)',
+                    color: newName.trim() && !creatingBusy ? 'white' : 'var(--muted)',
                     border: 'none',
-                    cursor: newName.trim() ? 'pointer' : 'default',
+                    cursor: newName.trim() && !creatingBusy ? 'pointer' : 'default',
                   }}
                 >
-                  Create
+                  {creatingBusy ? 'Creating…' : 'Create Resume'}
                 </button>
                 <button
                   onClick={() => setCreating(false)}
-                  className="flex-1 py-2 rounded-lg text-sm"
+                  className="px-6 py-2 rounded-lg text-sm"
                   style={{ background: 'var(--surface-2)', border: '1px solid var(--border-2)', color: 'var(--muted)', cursor: 'pointer' }}
                 >
                   Cancel

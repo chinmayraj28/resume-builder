@@ -5,7 +5,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { name } = await req.json();
+  const { name, template } = await req.json();
   if (!name?.trim()) return Response.json({ error: 'name required' }, { status: 400 });
-  return Response.json(createResume(name.trim()));
+  return Response.json(createResume(name.trim(), typeof template === 'string' ? template : undefined));
 }

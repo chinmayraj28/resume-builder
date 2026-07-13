@@ -3,5 +3,9 @@ node_modules/
 .env
 .env.local
 *.local
-resumes/
-resumes.json
+# Anchored to repo root so it does NOT match app/api/resumes/
+/resumes/
+/resumes.json
+
+# TS incremental build cache
+*.tsbuildinfo

@@ -1,0 +1,40 @@
+/* Blank — a clean, readable starting point. Make it your own. */
+
+body {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10.5pt;
+    line-height: 1.4;
+    color: #1a1a1a;
+}
+
+.spacer { margin: 0 auto; }
+
+h1 { text-align: center; font-size: 22pt; margin: 0 0 4pt; }
+
+h2 {
+    font-size: 11pt;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid #000;
+    padding-bottom: 2pt;
+    margin: 12pt 0 6pt;
+}
+
+h3 { display: flex; justify-content: space-between; font-size: 10.5pt; margin: 6pt 0 0; }
+h4 { display: flex; justify-content: space-between; font-size: 10pt; font-style: italic; font-weight: 400; margin: 0 0 3pt; }
+h3 .normal, h4 .normal { font-weight: 400; font-style: normal; }
+
+.tech-stack { font-style: italic; font-weight: 400; }
+
+p { margin: 0; }
+a { color: #1a1a1a; text-underline-offset: 3px; }
+
+ul { margin: 2pt 0 0; padding-left: 18px; }
+ul > li { margin-bottom: 2pt; }
+
+.headerInfo > ul {
+    display: flex; justify-content: center; flex-wrap: wrap;
+    margin: 0; padding: 0; list-style: none;
+}
+.headerInfo > ul > li { display: inline; white-space: pre; }
+.headerInfo > ul > li:not(:last-child)::after { content: "|"; margin: 0 8px; }

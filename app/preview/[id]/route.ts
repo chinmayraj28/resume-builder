@@ -1,8 +1,9 @@
 import { renderResumeHTML } from '@/lib/render-resume';
 
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return new Response(renderResumeHTML(id), {
+  const fit = new URL(req.url).searchParams.get('fit') === '1';
+  return new Response(renderResumeHTML(id, { fit }), {
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 }
