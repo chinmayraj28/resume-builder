@@ -1,0 +1,7 @@
+{
+  "/preview/route": "app/preview/route.js",
+  "/api/source/route": "app/api/source/route.js",
+  "/api/events/route": "app/api/events/route.js",
+  "/page": "app/page.js",
+  "/editor/page": "app/editor/page.js"
+}

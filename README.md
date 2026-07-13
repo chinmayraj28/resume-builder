@@ -26,35 +26,22 @@ Built for a single purpose: keep a markdown resume in sync with a pixel-perfect 
 git clone https://github.com/chinmayraj28/resume-builder.git
 cd resume-builder
 npm install
-npm run preview
-# open http://localhost:3456
+npm run dev
+# open http://localhost:3000
 ```
 
 ---
 
 ## Usage
 
-```
-node server.js [path/to/resume.md]
-```
-
-| Environment variable | Default       | Description                  |
-|----------------------|---------------|------------------------------|
-| `PORT`               | `3456`        | Port to listen on            |
-| `RESUME_FILE`        | `./resume.md` | Path to your markdown resume |
-
-Examples:
-
 ```bash
-# Use a different file
-node server.js ~/Documents/my-resume.md
-
-# Use a custom port
-PORT=8080 npm run preview
-
-# Both
-PORT=8080 RESUME_FILE=~/resume.md node server.js
+npm run dev      # Next.js app  →  http://localhost:3000
+npm run preview  # Lightweight Express server  →  http://localhost:3456
 ```
+
+The Next.js app (`npm run dev`) is the primary interface — it includes the landing page, the editor, and the full animation experience.
+
+`server.js` is a zero-dependency fallback (Express + marked only) if you want a minimal preview without the Next.js overhead.
 
 ---
 
@@ -139,15 +126,42 @@ curl -X POST http://localhost:3456/update \
 
 ---
 
+## Stack
+
+- **Next.js 15** — App Router, server route handlers for filesystem access
+- **GSAP + ScrollTrigger** — preloader, hero reveal, scroll-zoom, horizontal features scroll
+- **Lenis** — smooth scroll, synced with GSAP ticker
+- **Three.js** — floating document particle scene in the hero
+- **Tailwind CSS** — layout and utilities
+- **Cormorant Garamond** — display typeface (via `next/font`)
+
 ## Project Structure
 
 ```
 resume-builder/
-├── server.js        # Express server + previewer UI
-├── resume.md        # Your resume (markdown + @variables)
-├── resume.css       # Resume typography & layout
-├── settings.css     # @page print settings
-└── package.json
+├── app/
+│   ├── page.tsx            # Landing page
+│   ├── editor/page.tsx     # Editor
+│   ├── preview/route.ts    # Standalone resume HTML (iframe src)
+│   └── api/
+│       ├── source/         # GET  — read resume.md
+│       ├── update/         # POST — write resume.md
+│       └── events/         # GET  — SSE live-reload stream
+├── components/
+│   ├── LandingPage.tsx     # Landing orchestrator
+│   ├── Preloader.tsx       # Animated loading screen
+│   ├── LenisProvider.tsx   # Smooth scroll + GSAP sync
+│   ├── ThreeHero.tsx       # Three.js floating documents + particles
+│   ├── ScrollZoom.tsx      # clip-path scroll-zoom section
+│   ├── FeaturesSection.tsx # Horizontal scroll feature cards
+│   └── EditorPanel.tsx     # Split editor + preview UI
+├── lib/
+│   ├── resume-parser.ts    # @VAR and {KEY} template substitution
+│   └── watcher.ts          # fs.watch singleton for SSE broadcasts
+├── server.js               # Lightweight Express alternative
+├── resume.md               # Your resume
+├── resume.css              # Resume typography
+└── settings.css            # @page print settings
 ```
 
 ---
