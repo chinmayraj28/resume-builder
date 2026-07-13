@@ -1,0 +1,12 @@
+{
+  "name": "resume-builder",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "scripts": {
+    "preview": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "marked": "^12.0.0"
+  }
+}
