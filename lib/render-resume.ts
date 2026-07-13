@@ -1,5 +1,4 @@
-import fs from 'fs';
-import { getResumePaths } from './db';
+import { getDataStore } from './store';
 import { parseResume } from './resume-parser';
 
 const WIDTHS:  Record<string, string> = { letter: '8.5in', legal: '8.5in', a4: '210mm', a5: '148mm', a3: '297mm' };
@@ -31,12 +30,9 @@ function toInch(len: string): number {
  *                  a single page. Computed client-side after fonts load, so it
  *                  works identically in the preview iframe and in puppeteer.
  */
-export function renderResumeHTML(id: string, opts: { forPrint?: boolean; fit?: boolean } = {}): string {
-  const paths = getResumePaths(id);
-  const raw         = fs.existsSync(paths.md)       ? fs.readFileSync(paths.md, 'utf8')       : '';
-  const resumeCss   = fs.existsSync(paths.css)      ? fs.readFileSync(paths.css, 'utf8')      : '';
-  const settingsCss = fs.existsSync(paths.settings) ? fs.readFileSync(paths.settings, 'utf8') : '';
-  return renderResumeDoc({ raw, resumeCss, settingsCss }, opts);
+export async function renderResumeHTML(id: string, opts: { forPrint?: boolean; fit?: boolean } = {}): Promise<string> {
+  const { content, css, settings } = await getDataStore().getBundle(id);
+  return renderResumeDoc({ raw: content, resumeCss: css, settingsCss: settings }, opts);
 }
 
 /** Render a resume document from raw file contents (used for templates too). */

@@ -6,18 +6,31 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "preview": "node server.js"
+    "preview": "node server.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.12",
+    "@ai-sdk/google": "^4.0.12",
+    "@ai-sdk/openai": "^4.0.11",
+    "@clerk/nextjs": "^7.5.17",
+    "@neondatabase/serverless": "^1.1.0",
+    "@sparticuz/chromium": "^149.0.0",
+    "ai": "^7.0.23",
+    "drizzle-orm": "^0.45.2",
     "gsap": "^3.12.5",
     "lenis": "^1.1.14",
     "marked": "^12.0.0",
     "next": "^15.3.3",
-    "openai": "^6.46.0",
     "puppeteer": "^25.3.0",
+    "puppeteer-core": "^25.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.169.0"
+    "stripe": "^22.3.1",
+    "three": "^0.169.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^22",
@@ -25,6 +38,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.169.0",
     "autoprefixer": "^10.4.20",
+    "drizzle-kit": "^0.31.10",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.14",
     "typescript": "^5.6.0"

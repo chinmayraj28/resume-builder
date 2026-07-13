@@ -1,67 +1,16 @@
-import fs from 'fs';
-import path from 'path';
-import OpenAI from 'openai';
-import type {
-  ChatCompletionMessageParam,
-  ChatCompletionTool,
-  ChatCompletionMessageToolCall,
-} from 'openai/resources/chat/completions';
-import { getResumePaths, touchResume } from './db';
+import { streamText, stepCountIs, tool } from 'ai';
+import { z } from 'zod';
+import { buildModel, type ModelConfig } from './ai/providers';
+import { getDataStore } from './store';
+import type { FileKey } from './store/types';
 
-export type FileKey = 'content' | 'css' | 'settings';
+export type { FileKey } from './store/types';
 
 const FILE_LABEL: Record<FileKey, string> = {
   content: 'resume.md',
   css: 'resume.css',
   settings: 'settings.css',
 };
-
-function pathFor(id: string, file: FileKey): string {
-  const p = getResumePaths(id);
-  return file === 'content' ? p.md : file === 'css' ? p.css : p.settings;
-}
-
-function readFile(id: string, file: FileKey): string {
-  const fp = pathFor(id, file);
-  return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '';
-}
-
-function writeFile(id: string, file: FileKey, content: string): void {
-  const fp = pathFor(id, file);
-  fs.mkdirSync(path.dirname(fp), { recursive: true });
-  fs.writeFileSync(fp, content, 'utf8');
-  touchResume(id);
-}
-
-// ── Chat history persistence ────────────────────────────────────────────────
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-  ts: number;
-}
-
-function historyPath(id: string): string {
-  return path.join(getResumePaths(id).dir, 'chat.json');
-}
-
-export function loadHistory(id: string): ChatMessage[] {
-  try {
-    const fp = historyPath(id);
-    if (!fs.existsSync(fp)) return [];
-    return JSON.parse(fs.readFileSync(fp, 'utf8'));
-  } catch {
-    return [];
-  }
-}
-
-export function saveHistory(id: string, messages: ChatMessage[]): void {
-  fs.writeFileSync(historyPath(id), JSON.stringify(messages, null, 2), 'utf8');
-}
-
-export function clearHistory(id: string): void {
-  const fp = historyPath(id);
-  if (fs.existsSync(fp)) fs.rmSync(fp);
-}
 
 // ── Agent event stream (streamed to the UI as NDJSON) ────────────────────────
 export type AgentEvent =
@@ -94,53 +43,6 @@ Rules:
 - Purely visual request → edit css. Wording/sections → edit content. Page size/margins → edit settings. Often several.
 - Be bold and thorough; make every change a human designer could make.`;
 
-const TOOLS: ChatCompletionTool[] = [
-  {
-    type: 'function',
-    function: {
-      name: 'read_file',
-      description: 'Read the current contents of one of the resume files.',
-      parameters: {
-        type: 'object',
-        properties: { file: { type: 'string', enum: ['content', 'css', 'settings'] } },
-        required: ['file'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'edit_file',
-      description:
-        'Replace the first exact occurrence of `find` with `replace` in a file. `find` must be an exact substring including whitespace and newlines.',
-      parameters: {
-        type: 'object',
-        properties: {
-          file: { type: 'string', enum: ['content', 'css', 'settings'] },
-          find: { type: 'string', description: 'Exact text to find.' },
-          replace: { type: 'string', description: 'Text to replace it with.' },
-        },
-        required: ['file', 'find', 'replace'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'write_file',
-      description: 'Overwrite the entire contents of a file. Use for large rewrites.',
-      parameters: {
-        type: 'object',
-        properties: {
-          file: { type: 'string', enum: ['content', 'css', 'settings'] },
-          content: { type: 'string', description: 'The full new file contents.' },
-        },
-        required: ['file', 'content'],
-      },
-    },
-  },
-];
-
 function clip(s: string, n = 48): string {
   const one = s.replace(/\s+/g, ' ').trim();
   return one.length > n ? one.slice(0, n) + '…' : one;
@@ -163,141 +65,148 @@ function describeCall(name: string, args: Record<string, unknown>): { file?: Fil
   return { file, title: name, detail: '' };
 }
 
-function runTool(id: string, name: string, args: Record<string, unknown>): { result: string; ok: boolean; summary: string } {
+// Short UI-card summary for a completed tool call (no file access — pure from args).
+function summarize(name: string, args: Record<string, unknown>, ok: boolean): string {
+  const label = FILE_LABEL[args.file as FileKey] ?? 'file';
+  if (name === 'read_file') return `Read ${label}`;
+  if (name === 'edit_file') return ok ? `Edited ${label}` : `Couldn't match text in ${label}`;
+  if (name === 'write_file') return `Rewrote ${label}`;
+  return name;
+}
+
+// Tool execution result: `model` is fed back to the LLM; `ok`/`summary` drive the UI card.
+interface ToolOutcome {
+  ok: boolean;
+  summary: string;
+  model: string;
+}
+
+async function runTool(id: string, name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
+  const store = getDataStore();
   const file = args.file as FileKey;
   if (name === 'read_file') {
-    return { result: `Contents of ${FILE_LABEL[file]}:\n\n${readFile(id, file)}`, ok: true, summary: `Read ${FILE_LABEL[file]}` };
+    return { ok: true, summary: `Read ${FILE_LABEL[file]}`, model: `Contents of ${FILE_LABEL[file]}:\n\n${await store.getContent(id, file)}` };
   }
   if (name === 'edit_file') {
     const find = String(args.find ?? '');
     const replace = String(args.replace ?? '');
-    const current = readFile(id, file);
+    const current = await store.getContent(id, file);
     if (!find || !current.includes(find)) {
       return {
-        result: `ERROR: could not find the exact text to replace in ${FILE_LABEL[file]}. Re-read the file and use exact text, or use write_file.`,
         ok: false,
         summary: `Couldn't match text in ${FILE_LABEL[file]}`,
+        model: `ERROR: could not find the exact text to replace in ${FILE_LABEL[file]}. Re-read the file and use exact text, or use write_file.`,
       };
     }
-    writeFile(id, file, current.replace(find, replace));
-    return { result: `OK: edited ${FILE_LABEL[file]}.`, ok: true, summary: `Edited ${FILE_LABEL[file]}` };
+    await store.setContent(id, file, current.replace(find, replace));
+    return { ok: true, summary: `Edited ${FILE_LABEL[file]}`, model: `OK: edited ${FILE_LABEL[file]}.` };
   }
   if (name === 'write_file') {
     const content = String(args.content ?? '');
-    writeFile(id, file, content);
-    return { result: `OK: wrote ${FILE_LABEL[file]} (${content.length} chars).`, ok: true, summary: `Rewrote ${FILE_LABEL[file]}` };
+    await store.setContent(id, file, content);
+    return { ok: true, summary: `Rewrote ${FILE_LABEL[file]}`, model: `OK: wrote ${FILE_LABEL[file]} (${content.length} chars).` };
   }
-  return { result: `ERROR: unknown tool ${name}`, ok: false, summary: `Unknown tool ${name}` };
+  return { ok: false, summary: `Unknown tool ${name}`, model: `ERROR: unknown tool ${name}` };
 }
 
-// Accumulate streamed tool_call fragments (arrive by index across chunks).
-interface PartialCall {
-  id: string;
-  name: string;
-  args: string;
+const fileEnum = z.enum(['content', 'css', 'settings']);
+
+function buildTools(id: string) {
+  // execute returns the string fed to the model; the UI card (ok/summary) is derived
+  // from the tool-call/tool-result parts of fullStream so we keep the SDK's typed loop.
+  return {
+    read_file: tool({
+      description: 'Read the current contents of one of the resume files.',
+      inputSchema: z.object({ file: fileEnum }),
+      execute: async ({ file }) => (await runTool(id, 'read_file', { file })).model,
+    }),
+    edit_file: tool({
+      description:
+        'Replace the first exact occurrence of `find` with `replace` in a file. `find` must be an exact substring including whitespace and newlines.',
+      inputSchema: z.object({
+        file: fileEnum,
+        find: z.string().describe('Exact text to find.'),
+        replace: z.string().describe('Text to replace it with.'),
+      }),
+      execute: async ({ file, find, replace }) => (await runTool(id, 'edit_file', { file, find, replace })).model,
+    }),
+    write_file: tool({
+      description: 'Overwrite the entire contents of a file. Use for large rewrites.',
+      inputSchema: z.object({
+        file: fileEnum,
+        content: z.string().describe('The full new file contents.'),
+      }),
+      execute: async ({ file, content }) => (await runTool(id, 'write_file', { file, content })).model,
+    }),
+  };
 }
 
-export async function* runAgent(id: string, userMessage: string): AsyncGenerator<AgentEvent> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    yield { type: 'error', message: 'OPENAI_API_KEY is not set. Add it to .env (not .env.example) and restart the server.' };
-    return;
-  }
+const MAX_STEPS = 16;
 
-  const client = new OpenAI({ apiKey });
-  const model = process.env.OPENAI_MODEL || 'gpt-4.1';
+export async function* runAgent(id: string, userMessage: string, cfg: ModelConfig): AsyncGenerator<AgentEvent> {
+  const store = getDataStore();
+  const priorTurns = (await store.loadHistory(id)).map((m) => ({ role: m.role, content: m.content }) as const);
 
-  const priorTurns: ChatCompletionMessageParam[] = loadHistory(id).map((m) => ({ role: m.role, content: m.content }));
-
+  const bundle = await store.getBundle(id);
   const initialFiles =
     `Here are the current resume files.\n\n` +
     (['content', 'css', 'settings'] as FileKey[])
-      .map((f) => `=== ${FILE_LABEL[f]} (${f}) ===\n${readFile(id, f) || '(empty)'}`)
+      .map((f) => `=== ${FILE_LABEL[f]} (${f}) ===\n${bundle[f] || '(empty)'}`)
       .join('\n\n');
 
-  const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...priorTurns,
-    { role: 'user', content: `${initialFiles}\n\n---\n\nUser request: ${userMessage}` },
-  ];
-
   let finalText = '';
-  const MAX_STEPS = 16;
 
   try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const stream = await client.chat.completions.create({
-        model,
-        messages,
-        tools: TOOLS,
-        temperature: 0.4,
-        stream: true,
-      });
+    const result = streamText({
+      model: buildModel(cfg),
+      system: SYSTEM_PROMPT,
+      messages: [
+        ...priorTurns,
+        { role: 'user', content: `${initialFiles}\n\n---\n\nUser request: ${userMessage}` },
+      ],
+      tools: buildTools(id),
+      stopWhen: stepCountIs(MAX_STEPS),
+      temperature: 0.4,
+    });
 
-      let content = '';
-      const calls: Record<number, PartialCall> = {};
-      let finishReason: string | null = null;
-
-      for await (const chunk of stream) {
-        const choice = chunk.choices[0];
-        if (!choice) continue;
-        const delta = choice.delta;
-
-        if (delta?.content) {
-          content += delta.content;
-          yield { type: 'delta', text: delta.content };
+    // Re-derive UI card ok/summary from tool args when the result part fires.
+    for await (const part of result.fullStream) {
+      switch (part.type) {
+        case 'start-step':
+          finalText = ''; // keep only the final step's prose as the saved reply
+          break;
+        case 'text-delta':
+          finalText += part.text;
+          yield { type: 'delta', text: part.text };
+          break;
+        case 'tool-call': {
+          const meta = describeCall(part.toolName, part.input as Record<string, unknown>);
+          yield { type: 'tool_start', id: part.toolCallId, name: part.toolName, file: meta.file, title: meta.title, detail: meta.detail };
+          break;
         }
-
-        for (const tc of delta?.tool_calls ?? []) {
-          const idx = tc.index;
-          if (!calls[idx]) calls[idx] = { id: tc.id ?? '', name: '', args: '' };
-          if (tc.id) calls[idx].id = tc.id;
-          if (tc.function?.name) calls[idx].name += tc.function.name;
-          if (tc.function?.arguments) calls[idx].args += tc.function.arguments;
+        case 'tool-result': {
+          // execute() already ran inside the SDK loop — do NOT re-run it (would double-write).
+          // Derive the UI card from the returned output string only.
+          const out = String((part.output as string) ?? '');
+          const ok = !out.startsWith('ERROR');
+          yield { type: 'tool_end', id: part.toolCallId, ok, summary: summarize(part.toolName, part.input as Record<string, unknown>, ok) };
+          break;
         }
-
-        if (choice.finish_reason) finishReason = choice.finish_reason;
-      }
-
-      const callList = Object.values(calls);
-
-      // Record this assistant turn (content + tool calls) for the next round.
-      const toolCallsForMsg: ChatCompletionMessageToolCall[] = callList.map((c) => ({
-        id: c.id,
-        type: 'function',
-        function: { name: c.name, arguments: c.args },
-      }));
-      messages.push({
-        role: 'assistant',
-        content: content || null,
-        ...(toolCallsForMsg.length ? { tool_calls: toolCallsForMsg } : {}),
-      });
-
-      if (finishReason !== 'tool_calls' || callList.length === 0) {
-        finalText = content.trim() || 'Done.';
-        break;
-      }
-
-      // Execute each tool call, streaming lifecycle events.
-      for (const c of callList) {
-        let args: Record<string, unknown> = {};
-        try { args = JSON.parse(c.args || '{}'); } catch { /* malformed */ }
-        const meta = describeCall(c.name, args);
-        yield { type: 'tool_start', id: c.id, name: c.name, file: meta.file, title: meta.title, detail: meta.detail };
-        const { result, ok, summary } = runTool(id, c.name, args);
-        yield { type: 'tool_end', id: c.id, ok, summary };
-        messages.push({ role: 'tool', tool_call_id: c.id, content: result });
-      }
-
-      if (step === MAX_STEPS - 1) {
-        finalText = 'Made many edits but hit the step limit. Check the preview and tell me what else to change.';
+        case 'tool-error':
+          yield { type: 'tool_end', id: part.toolCallId, ok: false, summary: `Tool ${part.toolName} failed` };
+          break;
+        case 'error':
+          yield { type: 'error', message: part.error instanceof Error ? part.error.message : String(part.error) };
+          return;
       }
     }
 
-    const updated = loadHistory(id);
+    finalText = finalText.trim() || 'Done.';
+
+    const updated = await store.loadHistory(id);
     updated.push({ role: 'user', content: userMessage, ts: Date.now() });
-    updated.push({ role: 'assistant', content: finalText || 'Done.', ts: Date.now() });
-    saveHistory(id, updated);
+    updated.push({ role: 'assistant', content: finalText, ts: Date.now() });
+    await store.saveHistory(id, updated);
 
     yield { type: 'done' };
   } catch (e) {

@@ -1,24 +1,21 @@
-import puppeteer from 'puppeteer';
-import { getResume } from '@/lib/db';
+import { getDataStore } from '@/lib/store';
 import { renderResumeHTML } from '@/lib/render-resume';
+import { launchBrowser } from '@/lib/pdf/browser';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const rec = getResume(id);
+  const rec = await getDataStore().getResume(id);
   if (!rec) return new Response('Not found', { status: 404 });
 
   const fit = new URL(req.url).searchParams.get('fit') === '1';
-  const html = renderResumeHTML(id, { forPrint: true, fit });
+  const html = await renderResumeHTML(id, { forPrint: true, fit });
 
   let browser;
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    });
+    browser = await launchBrowser();
     const page = await browser.newPage();
     // Wait for @import'd fonts to load so text renders with the right metrics.
     await page.setContent(html, { waitUntil: 'load' });
