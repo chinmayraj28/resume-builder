@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { gsap } from 'gsap';
 import Link from 'next/link';
+import AiChat from './AiChat';
 
 type Tab = 'content' | 'css' | 'settings';
 type Zoom = 0.5 | 0.75 | 1 | 1.25;
@@ -38,15 +39,42 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
   const [originals, setOriginals] = useState<Record<Tab, string>>({ content: '', css: '', settings: '' });
   const [dirty, setDirty] = useState<Record<Tab, boolean>>({ content: false, css: false, settings: false });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [sourceOpen, setSourceOpen] = useState(true);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(true);
   const [zoom, setZoom] = useState<Zoom>(1);
+  const [exporting, setExporting] = useState(false);
 
-  // Entrance animation
+  const exportPdf = useCallback(async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/resumes/${resumeId}/pdf`);
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${resumeName || 'resume'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setExporting(false);
+    }
+  }, [exporting, resumeId, resumeName]);
+
+  // Entrance animation — transform-only so panels can never be left invisible
   useEffect(() => {
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    tl.from(toolbarRef.current, { y: -24, opacity: 0, duration: 0.5 })
-      .from(editorRef.current,  { x: -24, opacity: 0, duration: 0.55 }, '-=0.3')
-      .from(previewRef.current, { x: 24,  opacity: 0, duration: 0.55 }, '-=0.45');
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl.fromTo(toolbarRef.current, { y: -24 }, { y: 0, duration: 0.5 })
+        .fromTo(editorRef.current,  { x: -24 }, { x: 0, duration: 0.55 }, '-=0.3')
+        .fromTo(previewRef.current, { x: 24 },  { x: 0, duration: 0.55 }, '-=0.45');
+    });
+    return () => ctx.revert();
   }, []);
 
   // Load all three files upfront
@@ -115,6 +143,7 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
       const mod = navigator.platform.includes('Mac') ? e.metaKey : e.ctrlKey;
       if (mod && e.key === 's') { e.preventDefault(); save(); }
       if (mod && e.key === 'k') { e.preventDefault(); setSourceOpen(o => !o); }
+      if (mod && e.key === 'i') { e.preventDefault(); setAiOpen(o => !o); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -193,6 +222,23 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
         <div style={{ width: 1, height: 18, background: 'var(--border-2)' }} />
 
         <button
+          onClick={() => setAiOpen(o => !o)}
+          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md"
+          style={{
+            fontFamily: 'var(--font-mono)',
+            background: aiOpen ? 'var(--accent-glow)' : 'var(--surface-2)',
+            border: `1px solid ${aiOpen ? 'rgba(79,118,246,0.25)' : 'var(--border-2)'}`,
+            color: aiOpen ? 'var(--accent-2)' : 'var(--muted)',
+            cursor: 'pointer',
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z" />
+          </svg>
+          AI <span style={{ opacity: 0.5 }}>⌘I</span>
+        </button>
+
+        <button
           onClick={() => setSourceOpen(o => !o)}
           className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md"
           style={{
@@ -203,20 +249,35 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
             cursor: 'pointer',
           }}
         >
-          Source <span style={{ opacity: 0.5 }}>⌘K</span>
+          Code <span style={{ opacity: 0.5 }}>⌘K</span>
         </button>
 
         <button
-          onClick={() => frameRef.current?.contentWindow?.print()}
+          onClick={exportPdf}
+          disabled={exporting}
           className="text-xs px-3 py-1.5 rounded-md"
-          style={{ fontFamily: 'var(--font-mono)', background: 'var(--surface-2)', border: '1px solid var(--border-2)', color: 'var(--muted)', cursor: 'pointer' }}
+          style={{ fontFamily: 'var(--font-mono)', background: exporting ? 'var(--surface-3)' : 'var(--accent)', border: '1px solid var(--accent)', color: exporting ? 'var(--muted)' : '#fff', cursor: exporting ? 'default' : 'pointer' }}
         >
-          Print / PDF
+          {exporting ? 'Exporting…' : 'Export PDF'}
         </button>
       </div>
 
       {/* ── Body ── */}
       <div className="flex flex-1 overflow-hidden">
+
+        {/* AI chat panel */}
+        <div
+          className="flex flex-col flex-shrink-0 overflow-hidden"
+          style={{
+            width: aiOpen ? 380 : 0,
+            minWidth: 0,
+            background: 'var(--surface)',
+            borderRight: aiOpen ? '1px solid var(--border)' : 'none',
+            transition: 'width 0.22s ease',
+          }}
+        >
+          {aiOpen && <AiChat resumeId={resumeId} />}
+        </div>
 
         {/* Editor panel */}
         <div

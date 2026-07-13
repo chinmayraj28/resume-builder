@@ -44,16 +44,14 @@ export default function ResumeDashboard() {
     if (!resumes.length) return;
     const cards = gridRef.current?.querySelectorAll('.resume-card');
     if (!cards?.length) return;
-    gsap.from(navRef.current, { y: -20, opacity: 0, duration: 0.5, ease: 'power3.out' });
-    gsap.from(cards, {
-      y: 32,
-      opacity: 0,
-      stagger: 0.07,
-      duration: 0.55,
-      ease: 'power3.out',
-      delay: 0.15,
+    const ctx = gsap.context(() => {
+      gsap.fromTo(navRef.current, { y: -20 }, { y: 0, duration: 0.5, ease: 'power3.out' });
+      gsap.fromTo(cards,
+        { y: 32 },
+        { y: 0, stagger: 0.07, duration: 0.55, ease: 'power3.out' });
     });
-  }, [resumes.length > 0]);
+    return () => ctx.revert();
+  }, [resumes.length]);
 
   const createResume = async () => {
     if (!newName.trim()) return;

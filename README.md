@@ -10,6 +10,7 @@ Built for a single purpose: keep a markdown resume in sync with a pixel-perfect 
 
 ## Features
 
+- **AI Assistant (agentic)** — a Lovable-style chat panel in the editor. Prompt natural-language changes ("make it two-column", "use a blue accent", "rewrite my bullets") and an OpenAI-powered agent edits your `resume.md` / `resume.css` / `settings.css` directly. Changes stream in live and the preview updates instantly. The model has full read/write access to content, styling, layout, fonts, and print settings — so it can customize as much as a human designer.
 - **Live hot-reload** — edit `resume.md` in any editor (or let an agent do it), preview updates instantly via Server-Sent Events
 - **Side-by-side editor** — built-in textarea editor with unsaved-change indicator and ⌘S / Ctrl+S save
 - **Zoom controls** — 50 / 75 / 100 / 125 % and a *Fit* mode that calculates the best scale for your screen
@@ -26,9 +27,26 @@ Built for a single purpose: keep a markdown resume in sync with a pixel-perfect 
 git clone https://github.com/chinmayraj28/resume-builder.git
 cd resume-builder
 npm install
+
+# Enable the AI Assistant: paste your OpenAI key
+cp .env.example .env
+# then edit .env and set OPENAI_API_KEY=sk-...
+
 npm run dev
 # open http://localhost:3000
 ```
+
+### AI Assistant setup
+
+The AI panel needs an OpenAI API key. Get one at [platform.openai.com/api-keys](https://platform.openai.com/api-keys), then in `.env`:
+
+```
+OPENAI_API_KEY=sk-...
+# optional, defaults to gpt-4.1
+# OPENAI_MODEL=gpt-4.1
+```
+
+Restart the dev server after editing `.env`. Open any resume in the editor and click **AI** (⌘I) to start prompting. Without a key the rest of the app still works — only the AI panel is disabled.
 
 ---
 

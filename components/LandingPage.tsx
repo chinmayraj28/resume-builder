@@ -1,21 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import Preloader from './Preloader';
 import LenisProvider from './LenisProvider';
-import ScrollZoom from './ScrollZoom';
 import FeaturesSection from './FeaturesSection';
 
 // Three.js is heavy — dynamic import, SSR off
 const ThreeHero = dynamic(() => import('./ThreeHero'), { ssr: false });
 
 export default function LandingPage() {
-  const [ready, setReady] = useState(false);
-
   const heroRef     = useRef<HTMLDivElement>(null);
   const eyebrowRef  = useRef<HTMLParagraphElement>(null);
   const h1Ref       = useRef<HTMLHeadingElement>(null);
@@ -24,46 +20,37 @@ export default function LandingPage() {
   const navRef      = useRef<HTMLElement>(null);
   const scrollHintRef = useRef<HTMLDivElement>(null);
 
-  // Hero entrance after preloader
+  // Hero entrance
   useEffect(() => {
-    if (!ready) return;
     gsap.registerPlugin(ScrollTrigger);
 
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-    tl.from(navRef.current, { y: -20, opacity: 0, duration: 0.5 })
-      .from(eyebrowRef.current, { y: 20, opacity: 0, duration: 0.5 }, '-=0.2')
-      .from(h1Ref.current!.querySelectorAll('.word'), {
-        yPercent: 110,
-        stagger: 0.07,
-        duration: 0.7,
-        ease: 'power3.out',
-      }, '-=0.25')
-      .from(subRef.current, { y: 18, opacity: 0, duration: 0.5 }, '-=0.35')
-      .from(ctaRef.current, { y: 16, opacity: 0, duration: 0.5 }, '-=0.3')
-      .from(scrollHintRef.current, { opacity: 0, duration: 0.5 }, '-=0.2');
+      tl.fromTo(navRef.current, { y: -20 }, { y: 0, duration: 0.5 })
+        .fromTo(eyebrowRef.current, { y: 20 }, { y: 0, duration: 0.5 }, '-=0.2')
+        .fromTo(h1Ref.current!.querySelectorAll('.word'),
+          { yPercent: 110 },
+          { yPercent: 0, stagger: 0.07, duration: 0.7, ease: 'power3.out' }, '-=0.25')
+        .fromTo(subRef.current, { y: 18 }, { y: 0, duration: 0.5 }, '-=0.35')
+        .fromTo(ctaRef.current, { y: 16 }, { y: 0, duration: 0.5 }, '-=0.3');
 
-    // Parallax hero text on scroll
-    gsap.to(heroRef.current, {
-      yPercent: 20,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: heroRef.current,
-        start: 'top top',
-        end: 'bottom top',
-        scrub: true,
-      },
+      // Parallax hero text on scroll
+      gsap.to(heroRef.current, {
+        yPercent: 20,
+        ease: 'none',
+        scrollTrigger: { trigger: heroRef.current, start: 'top top', end: 'bottom top', scrub: true },
+      });
     });
-  }, [ready]);
+
+    return () => ctx.revert();
+  }, []);
 
   const headline = ['Your resume,', 'always', 'in focus.'];
 
   return (
     <>
-      <Preloader onComplete={() => setReady(true)} />
-
-      {ready && (
-        <LenisProvider>
+      <LenisProvider>
           {/* Three.js canvas */}
           <ThreeHero />
 
@@ -192,9 +179,6 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* ── Scroll Zoom ── */}
-          <ScrollZoom />
-
           {/* ── Features ── */}
           <FeaturesSection />
 
@@ -270,8 +254,7 @@ export default function LandingPage() {
               100% { transform: translateY(300%); }
             }
           `}</style>
-        </LenisProvider>
-      )}
+      </LenisProvider>
     </>
   );
 }

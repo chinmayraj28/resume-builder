@@ -8,10 +8,10 @@ export async function GET() {
     start(ctrl) {
       controller = ctrl;
       ctrl.enqueue(encoder.encode(': connected\n\n'));
-      addSSEClient(ctrl);
+      addSSEClient('default', ctrl);
     },
     cancel() {
-      removeSSEClient(controller);
+      removeSSEClient('default', controller);
     },
   });
 
