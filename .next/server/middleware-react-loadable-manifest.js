@@ -1,1 +1,0 @@
-self.__REACT_LOADABLE_MANIFEST="{\"components/LandingPage.tsx -> ./ThreeHero\":{\"id\":\"components/LandingPage.tsx -> ./ThreeHero\",\"files\":[\"static/chunks/_app-pages-browser_components_ThreeHero_tsx.js\"]}}"
