@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import EditorPanel from '@/components/EditorPanel';
+import ResumeDashboard from '@/components/ResumeDashboard';
 
 export const metadata: Metadata = {
-  title: 'Editor — resume-builder',
+  title: 'Resume Library — resume-builder',
 };
 
 export default function EditorPage() {
-  return <EditorPanel />;
+  return <ResumeDashboard />;
 }
