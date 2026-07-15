@@ -10,8 +10,8 @@ let store: DataStore | null = null;
 // know whether they're hitting disk (solo) or a userId-scoped database (saas).
 export function getDataStore(): DataStore {
   if (store) return store;
-  if (APP_MODE === 'saas') {
-    // Lazy require so solo builds never load the Postgres/Clerk graph.
+  if (APP_MODE === 'hosted') {
+    // Lazy require so solo builds never load the Postgres/auth graph.
     const { PostgresDataStore } = require('./postgres') as typeof import('./postgres');
     store = new PostgresDataStore();
   } else {

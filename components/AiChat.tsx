@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 interface Props {
   resumeId: string;
   onNeedsKey?: () => void;
-  onNeedsUpgrade?: () => void;
 }
 
 type ToolStatus = 'running' | 'ok' | 'err';
@@ -32,7 +31,7 @@ const FILE_COLOR: Record<string, string> = {
   settings: '#f5a623',
 };
 
-export default function AiChat({ resumeId, onNeedsKey, onNeedsUpgrade }: Props) {
+export default function AiChat({ resumeId, onNeedsKey }: Props) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [streaming, setStreaming] = useState<Msg | null>(null);
   const [input, setInput] = useState('');
@@ -88,19 +87,6 @@ export default function AiChat({ resumeId, onNeedsKey, onNeedsUpgrade }: Props) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message }),
       });
-
-      // Paid feature on the free plan → prompt upgrade.
-      if (res.status === 402) {
-        const data = await res.json().catch(() => ({}));
-        appendText(`⭐ ${data.error ?? 'This is a Pro feature. Upgrade to unlock AI editing.'}`);
-        push();
-        onNeedsUpgrade?.();
-        setMessages((m) => [...m, live]);
-        setStreaming(null);
-        setThinking(false);
-        setBusy(false);
-        return;
-      }
 
       // No API key configured yet → prompt the user to open Settings.
       if (res.status === 428) {

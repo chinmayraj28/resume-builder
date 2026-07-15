@@ -18,7 +18,7 @@ function toRecord(r: Row): ResumeRecord {
   return { id: r.id, name: r.name, createdAt: r.createdAt.getTime(), updatedAt: r.updatedAt.getTime() };
 }
 
-// SaaS storage: Neon Postgres, every row scoped by the authenticated Clerk userId.
+// Hosted storage: Neon Postgres, every row scoped by the authenticated user id.
 // A user can only ever read or write their own resumes — the userId is taken from
 // the session, never from the client, so there is no cross-tenant access path.
 export class PostgresDataStore implements DataStore {

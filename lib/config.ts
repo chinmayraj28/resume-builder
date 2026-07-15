@@ -3,11 +3,12 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-// Two products, one codebase. Solo = self-host, filesystem storage, single user.
-// SaaS = hosted, per-user DB + auth (added later).
-export type AppMode = 'solo' | 'saas';
+// Two products, one codebase. Solo = self-host, filesystem storage, single user,
+// no auth. Hosted = multi-user, Google sign-in (Auth.js) + per-user Postgres.
+// Both are bring-your-own-key: the AI provider key is always the user's own.
+export type AppMode = 'solo' | 'hosted';
 
-export const APP_MODE: AppMode = process.env.APP_MODE === 'saas' ? 'saas' : 'solo';
+export const APP_MODE: AppMode = process.env.APP_MODE === 'hosted' ? 'hosted' : 'solo';
 
 // Directory for local app state that must NOT be committed (encrypted keys, etc.).
 export const DATA_DIR = path.join(process.cwd(), '.data');

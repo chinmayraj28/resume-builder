@@ -27,7 +27,7 @@ interface Template {
   description: string;
 }
 
-export default function ResumeDashboard() {
+export default function ResumeDashboard({ authSlot }: { authSlot?: React.ReactNode }) {
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
@@ -117,16 +117,19 @@ export default function ResumeDashboard() {
           home
         </Link>
         <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Resume Library</span>
-        <button
-          onClick={() => setCreating(true)}
-          className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all hover:scale-[1.03]"
-          style={{ background: 'var(--accent)', color: 'white', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-mono)' }}
-        >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          New Resume
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setCreating(true)}
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all hover:scale-[1.03]"
+            style={{ background: 'var(--accent)', color: 'white', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-mono)' }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+              <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            New Resume
+          </button>
+          {authSlot}
+        </div>
       </nav>
 
       <div className="max-w-6xl mx-auto px-8 py-12">

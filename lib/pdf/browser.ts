@@ -13,11 +13,11 @@ export interface PdfBrowser {
 
 // Launch a headless browser suited to the runtime:
 //  - solo: full `puppeteer` with its bundled Chromium (local dev / VM / container).
-//  - saas: `puppeteer-core` + `@sparticuz/chromium`, the serverless-friendly build
+//  - hosted: `puppeteer-core` + `@sparticuz/chromium`, the serverless-friendly build
 //    that runs inside a Vercel Function. Dynamic imports keep each mode's heavy
 //    dependency out of the other's bundle.
 export async function launchBrowser(): Promise<PdfBrowser> {
-  if (APP_MODE === 'saas') {
+  if (APP_MODE === 'hosted') {
     const chromium = (await import('@sparticuz/chromium')).default;
     const puppeteer = await import('puppeteer-core');
     const browser = await puppeteer.launch({

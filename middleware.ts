@@ -1,19 +1,32 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
+import { auth } from '@/lib/auth';
 
-const IS_SAAS = process.env.APP_MODE === 'saas';
+const IS_HOSTED = process.env.APP_MODE === 'hosted';
 
-// Everything that touches a user's data requires a session in SaaS mode.
-// Note: /api/webhooks/* is intentionally NOT protected — Stripe calls it unauthenticated
-// and it verifies its own signature.
-const isProtected = createRouteMatcher(['/editor(.*)', '/api/resumes(.*)', '/api/keys(.*)', '/api/billing(.*)']);
+// Everything that touches a user's data requires a session in hosted mode.
+// /api/auth/* is Auth.js itself and must stay open.
+const PROTECTED = [/^\/editor(\/|$)/, /^\/api\/resumes(\/|$)/, /^\/api\/keys(\/|$)/];
 
-const saasMiddleware = clerkMiddleware(async (auth, req) => {
-  if (isProtected(req)) await auth.protect();
+function isProtected(pathname: string): boolean {
+  return PROTECTED.some((re) => re.test(pathname));
+}
+
+const hostedMiddleware = auth((req) => {
+  const { pathname } = req.nextUrl;
+  if (!isProtected(pathname) || req.auth) return NextResponse.next();
+
+  // Unauthenticated: APIs get 401 JSON, page requests bounce to sign-in.
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.json({ error: 'Unauthorized', code: 'UNAUTHENTICATED' }, { status: 401 });
+  }
+  const url = new URL('/login', req.nextUrl.origin);
+  return NextResponse.redirect(url);
 });
 
 // In solo mode there is no auth — pass everything through untouched.
-export default IS_SAAS ? saasMiddleware : () => NextResponse.next();
+const soloMiddleware = (_req: NextRequest) => NextResponse.next();
+
+export default IS_HOSTED ? hostedMiddleware : soloMiddleware;
 
 export const config = {
   matcher: [

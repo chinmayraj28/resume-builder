@@ -43,46 +43,12 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [billing, setBilling] = useState<{ mode: string; pro: boolean }>({ mode: 'solo', pro: true });
-  const [billingBusy, setBillingBusy] = useState(false);
   const [zoom, setZoom] = useState<Zoom>(1);
   const [exporting, setExporting] = useState(false);
   const [fitPage, setFitPage] = useState(false);
   const [previewNonce, setPreviewNonce] = useState(0);
 
   const previewSrc = `/preview/${resumeId}?fit=${fitPage ? 1 : 0}&t=${previewNonce}`;
-
-  // Billing state (SaaS only; solo reports pro:true and no controls render).
-  useEffect(() => {
-    fetch('/api/billing/status')
-      .then((r) => r.json())
-      .then((d) => setBilling({ mode: d.mode ?? 'solo', pro: !!d.pro }))
-      .catch(() => {});
-  }, []);
-
-  const startCheckout = useCallback(async () => {
-    if (billingBusy) return;
-    setBillingBusy(true);
-    try {
-      const res = await fetch('/api/billing/checkout', { method: 'POST' });
-      const data = await res.json();
-      if (data.url) window.location.href = data.url;
-    } finally {
-      setBillingBusy(false);
-    }
-  }, [billingBusy]);
-
-  const openPortal = useCallback(async () => {
-    if (billingBusy) return;
-    setBillingBusy(true);
-    try {
-      const res = await fetch('/api/billing/portal', { method: 'POST' });
-      const data = await res.json();
-      if (data.url) window.location.href = data.url;
-    } finally {
-      setBillingBusy(false);
-    }
-  }, [billingBusy]);
 
   const exportPdf = useCallback(async () => {
     if (exporting) return;
@@ -307,30 +273,6 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
           Code <span style={{ opacity: 0.5 }}>⌘K</span>
         </button>
 
-        {billing.mode === 'saas' && (
-          billing.pro ? (
-            <button
-              onClick={openPortal}
-              disabled={billingBusy}
-              title="Manage subscription"
-              className="text-xs px-3 py-1.5 rounded-md"
-              style={{ fontFamily: 'var(--font-mono)', background: 'var(--accent-glow)', border: '1px solid rgba(79,118,246,0.25)', color: 'var(--accent-2)', cursor: 'pointer' }}
-            >
-              Pro ✓
-            </button>
-          ) : (
-            <button
-              onClick={startCheckout}
-              disabled={billingBusy}
-              title="Unlock unlimited resumes + AI editing"
-              className="text-xs px-3 py-1.5 rounded-md"
-              style={{ fontFamily: 'var(--font-mono)', background: 'var(--amber)', border: '1px solid var(--amber)', color: '#1a1400', fontWeight: 600, cursor: 'pointer' }}
-            >
-              {billingBusy ? '…' : 'Upgrade'}
-            </button>
-          )
-        )}
-
         <button
           onClick={() => setSettingsOpen(true)}
           title="AI provider & API key settings"
@@ -368,7 +310,7 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
             transition: 'width 0.22s ease',
           }}
         >
-          {aiOpen && <AiChat resumeId={resumeId} onNeedsKey={() => setSettingsOpen(true)} onNeedsUpgrade={startCheckout} />}
+          {aiOpen && <AiChat resumeId={resumeId} onNeedsKey={() => setSettingsOpen(true)} />}
         </div>
 
         {/* Editor panel */}

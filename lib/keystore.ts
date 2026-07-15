@@ -16,7 +16,7 @@ export interface KeyStatus {
 // Full credential — server-only. Returned by getCredential(), never serialized to a client.
 export type Credential = ModelConfig;
 
-// Swappable storage seam. Solo = encrypted file. SaaS = encrypted per-user DB row (later).
+// Swappable storage seam. Solo = encrypted file. Hosted = encrypted per-user DB row.
 export interface KeyStore {
   getStatus(): Promise<KeyStatus>;
   getCredential(): Promise<Credential | null>;
@@ -31,13 +31,13 @@ function deriveSoloKey(): Buffer {
   return crypto.hkdfSync('sha256', getMachineSecret(), Buffer.from(machineBinding()), Buffer.from('resume-builder:keystore'), 32) as unknown as Buffer;
 }
 
-// SaaS key = HKDF(APP_SECRET, fixed salt) — NOT machine-bound, because any
-// serverless instance must be able to decrypt. APP_SECRET is mandatory in saas
-// and should be a KMS-managed 32+ byte secret.
-function deriveSaasKey(): Buffer {
+// Hosted key = HKDF(APP_SECRET, fixed salt) — NOT machine-bound, because any
+// serverless instance must be able to decrypt. APP_SECRET is mandatory in hosted
+// mode and should be a KMS-managed 32+ byte secret.
+function deriveHostedKey(): Buffer {
   const master = process.env.APP_SECRET;
-  if (!master) throw new Error('APP_SECRET is required for APP_MODE=saas (master encryption secret).');
-  return crypto.hkdfSync('sha256', master, Buffer.from('resume-builder:saas'), Buffer.from('resume-builder:keystore'), 32) as unknown as Buffer;
+  if (!master) throw new Error('APP_SECRET is required for APP_MODE=hosted (master encryption secret).');
+  return crypto.hkdfSync('sha256', master, Buffer.from('resume-builder:hosted'), Buffer.from('resume-builder:keystore'), 32) as unknown as Buffer;
 }
 
 function encrypt(plaintext: string, key: Buffer): string {
@@ -111,9 +111,9 @@ class SoloFileKeyStore implements KeyStore {
   }
 }
 
-// ── SaaS implementation: encrypted per-user row in Postgres ──────────────────
-// Keyed by Clerk userId (from the session, never the client). The raw key is
-// decrypted only server-side to make provider calls; it never returns to the UI.
+// ── Hosted implementation: encrypted per-user row in Postgres ────────────────
+// Keyed by the authenticated user id (from the session, never the client). The
+// raw key is decrypted only server-side to make provider calls; never to the UI.
 class PostgresKeyStore implements KeyStore {
   private async row() {
     const { getDb } = await import('./db/client');
@@ -135,7 +135,7 @@ class PostgresKeyStore implements KeyStore {
     const { row } = await this.row();
     if (!row || !isProviderId(row.provider)) return null;
     try {
-      return { provider: row.provider, model: row.model, apiKey: decrypt(row.keyEnc, deriveSaasKey()) };
+      return { provider: row.provider, model: row.model, apiKey: decrypt(row.keyEnc, deriveHostedKey()) };
     } catch {
       return null;
     }
@@ -150,7 +150,7 @@ class PostgresKeyStore implements KeyStore {
       userId,
       provider,
       model: model || defaultModelFor(provider),
-      keyEnc: encrypt(apiKey, deriveSaasKey()),
+      keyEnc: encrypt(apiKey, deriveHostedKey()),
       last4: apiKey.slice(-4),
       updatedAt: new Date(),
     };
@@ -175,6 +175,6 @@ let store: KeyStore | null = null;
 
 export function getKeyStore(): KeyStore {
   if (store) return store;
-  store = APP_MODE === 'saas' ? new PostgresKeyStore() : new SoloFileKeyStore();
+  store = APP_MODE === 'hosted' ? new PostgresKeyStore() : new SoloFileKeyStore();
   return store;
 }

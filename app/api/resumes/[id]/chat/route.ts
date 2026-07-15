@@ -1,9 +1,6 @@
 import { runAgent } from '@/lib/ai-agent';
 import { getKeyStore } from '@/lib/keystore';
 import { getDataStore } from '@/lib/store';
-import { APP_MODE } from '@/lib/config';
-import { getCurrentUserId } from '@/lib/auth';
-import { isPro } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -27,14 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { message } = await req.json();
   if (!message?.trim()) return Response.json({ error: 'message required' }, { status: 400 });
 
-  // AI chat is a paid feature (SaaS only; solo is always unlocked).
-  if (APP_MODE === 'saas' && !(await isPro(await getCurrentUserId()))) {
-    return Response.json(
-      { error: 'AI editing is a Pro feature. Upgrade to unlock unlimited AI edits.', code: 'UPGRADE' },
-      { status: 402 },
-    );
-  }
-
+  // AI runs on the user's OWN provider key. No key configured → prompt Settings.
   const credential = await getKeyStore().getCredential();
   if (!credential) {
     return Response.json(
