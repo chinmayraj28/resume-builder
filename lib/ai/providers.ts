@@ -64,7 +64,15 @@ export function defaultModelFor(provider: ProviderId): string {
 
 // Build a per-request language model bound to the caller's own key. No env reads:
 // the key comes from the KeyStore, so the same code serves solo and SaaS.
+//
+// SECURITY: every provider's create*() falls back to its own env var
+// (OPENAI_API_KEY, etc.) when apiKey is empty/undefined. In a public deploy that
+// would silently spend the operator's key on behalf of any user. Fail closed
+// here so a caller's key is ALWAYS the one used — never the host environment's.
 export function buildModel(cfg: ModelConfig): LanguageModel {
+  if (!cfg.apiKey || !cfg.apiKey.trim()) {
+    throw new Error('No API key provided. This app is bring-your-own-key — add your key in Settings.');
+  }
   switch (cfg.provider) {
     case 'openai':
       return createOpenAI({ apiKey: cfg.apiKey })(cfg.model);
