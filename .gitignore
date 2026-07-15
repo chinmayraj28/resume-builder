@@ -3,6 +3,9 @@ node_modules/
 .env
 .env.local
 *.local
+
+# Local app state: encrypted API keys + machine secret (BYOK). Never commit.
+/.data/
 # Anchored to repo root so it does NOT match app/api/resumes/
 /resumes/
 /resumes.json

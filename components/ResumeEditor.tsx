@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { gsap } from 'gsap';
 import Link from 'next/link';
 import AiChat from './AiChat';
+import KeySettings from './KeySettings';
 
 type Tab = 'content' | 'css' | 'settings';
 type Zoom = 0.5 | 0.75 | 1 | 1.25;
@@ -41,12 +42,47 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [sourceOpen, setSourceOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [billing, setBilling] = useState<{ mode: string; pro: boolean }>({ mode: 'solo', pro: true });
+  const [billingBusy, setBillingBusy] = useState(false);
   const [zoom, setZoom] = useState<Zoom>(1);
   const [exporting, setExporting] = useState(false);
   const [fitPage, setFitPage] = useState(false);
   const [previewNonce, setPreviewNonce] = useState(0);
 
   const previewSrc = `/preview/${resumeId}?fit=${fitPage ? 1 : 0}&t=${previewNonce}`;
+
+  // Billing state (SaaS only; solo reports pro:true and no controls render).
+  useEffect(() => {
+    fetch('/api/billing/status')
+      .then((r) => r.json())
+      .then((d) => setBilling({ mode: d.mode ?? 'solo', pro: !!d.pro }))
+      .catch(() => {});
+  }, []);
+
+  const startCheckout = useCallback(async () => {
+    if (billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const res = await fetch('/api/billing/checkout', { method: 'POST' });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+    } finally {
+      setBillingBusy(false);
+    }
+  }, [billingBusy]);
+
+  const openPortal = useCallback(async () => {
+    if (billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const res = await fetch('/api/billing/portal', { method: 'POST' });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+    } finally {
+      setBillingBusy(false);
+    }
+  }, [billingBusy]);
 
   const exportPdf = useCallback(async () => {
     if (exporting) return;
@@ -271,6 +307,43 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
           Code <span style={{ opacity: 0.5 }}>⌘K</span>
         </button>
 
+        {billing.mode === 'saas' && (
+          billing.pro ? (
+            <button
+              onClick={openPortal}
+              disabled={billingBusy}
+              title="Manage subscription"
+              className="text-xs px-3 py-1.5 rounded-md"
+              style={{ fontFamily: 'var(--font-mono)', background: 'var(--accent-glow)', border: '1px solid rgba(79,118,246,0.25)', color: 'var(--accent-2)', cursor: 'pointer' }}
+            >
+              Pro ✓
+            </button>
+          ) : (
+            <button
+              onClick={startCheckout}
+              disabled={billingBusy}
+              title="Unlock unlimited resumes + AI editing"
+              className="text-xs px-3 py-1.5 rounded-md"
+              style={{ fontFamily: 'var(--font-mono)', background: 'var(--amber)', border: '1px solid var(--amber)', color: '#1a1400', fontWeight: 600, cursor: 'pointer' }}
+            >
+              {billingBusy ? '…' : 'Upgrade'}
+            </button>
+          )
+        )}
+
+        <button
+          onClick={() => setSettingsOpen(true)}
+          title="AI provider & API key settings"
+          className="flex items-center justify-center rounded-md"
+          style={{ width: 32, height: 30, background: 'var(--surface-2)', border: '1px solid var(--border-2)', color: 'var(--muted)', cursor: 'pointer' }}
+          aria-label="Settings"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+
         <button
           onClick={exportPdf}
           disabled={exporting}
@@ -295,7 +368,7 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
             transition: 'width 0.22s ease',
           }}
         >
-          {aiOpen && <AiChat resumeId={resumeId} />}
+          {aiOpen && <AiChat resumeId={resumeId} onNeedsKey={() => setSettingsOpen(true)} onNeedsUpgrade={startCheckout} />}
         </div>
 
         {/* Editor panel */}
@@ -411,6 +484,8 @@ export default function ResumeEditor({ resumeId, resumeName }: Props) {
           </div>
         </div>
       </div>
+
+      <KeySettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <style>{`
         @keyframes livepulse {

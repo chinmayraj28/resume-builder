@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 export const TEMPLATES_DIR = path.join(process.cwd(), 'templates');
@@ -24,4 +25,19 @@ export function isTemplate(id: string): boolean {
 
 export function templateDir(id: string): string {
   return path.join(TEMPLATES_DIR, isTemplate(id) ? id : DEFAULT_TEMPLATE);
+}
+
+// Read a template's seed files from disk (templates/ is a bundled read-only asset,
+// so this works for both the filesystem and database stores).
+export function readTemplateFiles(template: string = DEFAULT_TEMPLATE): {
+  content: string;
+  css: string;
+  settings: string;
+} {
+  const dir = templateDir(template);
+  const read = (file: string) => {
+    const fp = path.join(dir, file);
+    return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '';
+  };
+  return { content: read('resume.md'), css: read('resume.css'), settings: read('settings.css') };
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { Cormorant_Garamond, JetBrains_Mono } from 'next/font/google';
+import { ClerkProvider } from '@clerk/nextjs';
+import { APP_MODE } from '@/lib/config';
 import './globals.css';
 
 const cormorant = Cormorant_Garamond({
@@ -24,9 +26,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
+  const tree = (
     <html lang="en" className={`${cormorant.variable} ${jetbrains.variable}`}>
       <body>{children}</body>
     </html>
   );
+  // Only mount Clerk in SaaS mode — solo self-host needs no auth keys.
+  return APP_MODE === 'saas' ? <ClerkProvider>{tree}</ClerkProvider> : tree;
 }
